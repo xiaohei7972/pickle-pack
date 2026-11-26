@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>腌菜海带打包与标签小工具</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/print.css" media="print" />
+</head>
+<body>
+  <div id="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🥬</span>
+        <div>
+          <h1>腌菜海带打包助手</h1>
+          <p class="brand-sub">大字明亮版 · 微信/手写录单 · 分装打勾 · 标签连打</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="size-switcher" role="group" aria-label="字体大小切换">
+          <span class="size-label">字号：</span>
+          <button class="size-btn" data-text-size-btn="normal">标准</button>
+          <button class="size-btn active" data-text-size-btn="large">大字</button>
+          <button class="size-btn" data-text-size-btn="xlarge">超大字</button>
+        </div>
+        <div class="topbar-stats" id="topbar-stats">
+          <span class="stat-pill">客户 <strong id="stat-customers">0</strong></span>
+          <span class="stat-pill">菜品 <strong id="stat-dishes">0</strong></span>
+          <span class="stat-pill stat-pill-accent">总袋数 <strong id="stat-bags">0</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="input" role="tab">📝 1. 录单解析</button>
+      <button class="tab-btn" data-tab="pack" role="tab">
+        📦 2. 打包核对 <span class="tab-badge" id="badge-pack">0/0</span>
+      </button>
+      <button class="tab-btn" data-tab="print" role="tab">
+        🏷️ 3. 标签打印 <span class="tab-badge" id="badge-print">0</span>
+      </button>
+      <button class="tab-btn" data-tab="settings" role="tab">⚙️ 4. 词典设置</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: INPUT & PARSE -->
+      <section class="tab-panel active" id="panel-input">
+        <div class="input-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>微信文字接单</h2>
+              <div class="inline-actions">
+                <label class="checkbox-inline" title="勾选后会在现有订单基础上追加，适合分多次粘贴不同客户的微信消息">
+                  <input type="checkbox" id="append-mode" />
+                  <span>追加模式</span>
+                </label>
+                <button class="btn btn-ghost btn-sm" id="btn-load-sample">填入示例单</button>
+                <button class="btn btn-ghost btn-sm" id="btn-clear-text">清空</button>
+              </div>
+            </div>
+            <textarea
+              id="raw-text"
+              rows="8"
+              placeholder="直接粘贴微信群或客户聊天文字，例如：&#10;凤凰岛：海带结2斤，洲际宿舍：海带丝10斤，海带结3斤，酸菜14斤...&#10;（支持冒号、分号、换行、空格等多种格式）"
+            ></textarea>
+            <div class="card-footer">
+              <button class="btn btn-primary" id="btn-parse-local">⚡ 本地极速解析（免流量/离线）</button>
+              <button class="btn btn-secondary" id="btn-parse-ai-text">✨ AI 智能解析复杂文字</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>手写单 / 截图识图</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-clear-img">清除图片</button>
+            </div>
+            <div class="dropzone" id="image-dropzone">
+              <input type="file" id="image-input" accept="image/*" capture="environment" hidden />
+              <div id="dropzone-placeholder">
+                <div class="dropzone-icon">📷</div>
+                <p><strong>点击拍照 / 选择照片</strong>，或拖入图片</p>
+                <p class="muted">电脑端也可直接 <code>Ctrl + V</code> 粘贴微信截图</p>
+              </div>
+              <img id="image-preview" alt="订单图片预览" hidden />
+            </div>
+            <div class="card-footer">
+              <button class="btn btn-primary" id="btn-parse-ai-image">✨ AI 识别图片并提取订单</button>
+              <span class="hint-text">可在「词典与设置」配置客户简称表，大幅提升手写简称准确率</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="parse-warnings" class="warning-box" hidden></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="header-left">
+              <h2>当前订单明细</h2>
+              <span class="muted" id="table-summary">共 0 条记录</span>
+            </div>
+            <div class="inline-actions">
+              <button class="btn btn-ghost btn-sm" id="btn-add-row">+ 手动加一条</button>
+              <button class="btn btn-ghost btn-sm" id="btn-save-history">💾 存为今日记录</button>
+              <button class="btn btn-ghost btn-sm" id="btn-export-csv">📊 导出 Excel</button>
+              <button class="btn btn-danger-ghost btn-sm" id="btn-clear-items">清空全部</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="order-table">
+              <thead>
+                <tr>
+                  <th>客户名</th>
+                  <th>菜品</th>
+                  <th style="width:86px">数量</th>
+                  <th style="width:72px">单位</th>
+                  <th>规格 / 备注</th>
+                  <th style="width:74px" title="如30斤分装2袋，可改成2，打印时自动出2张标签">分袋数</th>
+                  <th style="width:62px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="order-tbody"></tbody>
+            </table>
+          </div>
+          <div class="card-footer right-align">
+            <button class="btn btn-secondary" id="btn-goto-pack">去打包核对 →</button>
+            <button class="btn btn-primary" id="btn-goto-print">直接去打印标签 →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PACKING & DELIVERY -->
+      <section class="tab-panel" id="panel-pack">
+        <div class="toolbar">
+          <div class="segmented" role="group">
+            <button class="seg-btn active" data-pack-view="dish">按菜品分装（称重打包）</button>
+            <button class="seg-btn" data-pack-view="customer">按客户装车（配送核对）</button>
+          </div>
+          <div class="inline-actions">
+            <button class="btn btn-ghost btn-sm" id="btn-reset-checks">重置勾选状态</button>
+            <button class="btn btn-ghost btn-sm" id="btn-export-csv-2">📊 导出 Excel</button>
+            <button class="btn btn-primary btn-sm" id="btn-pack-to-print">🖨️ 打印全部标签</button>
+          </div>
+        </div>
+
+        <div id="pack-progress-bar-wrap" class="progress-card" hidden>
+          <div class="progress-meta">
+            <span id="pack-progress-label">打包进度</span>
+            <strong id="pack-progress-pct">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="pack-progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div id="pack-cards-container" class="pack-grid"></div>
+      </section>
+
+      <!-- TAB 3: LABEL PRINTING -->
+      <section class="tab-panel" id="panel-print">
+        <div class="print-layout">
+          <aside class="card print-controls">
+            <h2>标签打印设置</h2>
+
+            <div class="form-group">
+              <label>打印模式</label>
+              <div class="segmented full-width">
+                <button class="seg-btn active" data-print-mode="thermal">热敏标签机连打</button>
+                <button class="seg-btn" data-print-mode="a4">普通 A4 纸裁剪</button>
+              </div>
+            </div>
+
+            <div id="thermal-size-options" class="form-group">
+              <label>热敏贴纸尺寸（宽 × 高 mm）</label>
+              <div class="preset-chips">
+                <button class="chip" data-size="50x30">50×30（推荐）</button>
+                <button class="chip" data-size="60x40">60×40</button>
+                <button class="chip" data-size="40x30">40×30</button>
+                <button class="chip" data-size="70x50">70×50</button>
+              </div>
+              <div class="two-col">
+                <input type="number" id="cfg-width-mm" min="25" max="120" value="50" />
+                <input type="number" id="cfg-height-mm" min="15" max="120" value="30" />
+              </div>
+            </div>
+
+            <div id="a4-options" class="form-group" hidden>
+              <label>A4 每行列数</label>
+              <select id="cfg-a4-cols">
+                <option value="2">2 列（大标签）</option>
+                <option value="3" selected>3 列（标准推荐）</option>
+                <option value="4">4 列（紧凑省纸）</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>出标顺序</label>
+              <select id="cfg-sort-by">
+                <option value="dish">按菜品顺序（边称重边贴标，效率最高）</option>
+                <option value="customer">按客户顺序（按客户归类贴标）</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>筛选打印范围</label>
+              <div class="two-col">
+                <select id="filter-dish"><option value="">全部菜品</option></select>
+                <select id="filter-customer"><option value="">全部客户</option></select>
+              </div>
+            </div>
+
+            <div class="form-group toggles">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="cfg-show-dish" checked />
+                <span>显示菜品与斤数（防贴错袋）</span>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="cfg-show-bag-idx" checked />
+                <span>显示装袋序号（如 1/3袋，防漏装）</span>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="cfg-show-date" checked />
+                <span>显示日期（月/日）</span>
+              </label>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="cfg-only-unpacked" />
+                <span>仅打印尚未勾选「已打包」的标签</span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label>客户名字号缩放：<span id="font-scale-val">100%</span></label>
+              <input type="range" id="cfg-font-scale" min="75" max="135" value="100" />
+            </div>
+
+            <div class="print-actions">
+              <button class="btn btn-primary btn-lg" id="btn-do-print">
+                🖨️ 一键打印标签（<span id="print-count">0</span> 张）
+              </button>
+              <button class="btn btn-ghost" id="btn-export-tspl">
+                📄 导出 TSPL 打印机原始指令
+              </button>
+            </div>
+
+            <p class="muted tip-small">
+              提示：使用热敏打印机时，在浏览器打印弹窗中将「边距」设为<strong>无</strong>、关闭「页眉和页脚」、纸张尺寸与上面一致即可一页一张连续出标。
+            </p>
+          </aside>
+
+          <div class="card print-preview-wrap">
+            <div class="card-header">
+              <h2>标签实时预览</h2>
+              <span class="muted" id="preview-meta">共 0 张标签</span>
+            </div>
+            <div id="label-preview-grid" class="preview-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DICTIONARY & SETTINGS -->
+      <section class="tab-panel" id="panel-settings">
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>客户简称映射表</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-add-alias">+ 添加简称</button>
+            </div>
+            <p class="muted">
+              把你们手写单或微信里的简称（例如「五」「习」「山」「二」）对应到完整客户名，本地解析和 AI 识图都会自动展开成全称。
+            </p>
+            <div id="alias-list" class="alias-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>常卖菜品词典</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-reset-dishes">恢复默认</button>
+            </div>
+            <p class="muted">每行一个或用中文逗号隔开（已预置你手写单上的 19 种常见菜品）。</p>
+            <textarea id="dishes-textarea" rows="8"></textarea>
+            <div class="card-footer">
+              <button class="btn btn-primary btn-sm" id="btn-save-dishes">保存菜品词典</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>AI 识图与复杂单接口配置</h2>
+            </div>
+            <p class="muted">
+              纯文字微信单无需配置即可离线使用；仅在需要「拍照识别手写备货单」或超乱文本时使用。推荐 DeepSeek（<code>deepseek-flash</code>）。
+            </p>
+            <div id="ai-proxy-status" class="proxy-status" hidden></div>
+            <div class="form-group">
+              <label>服务商预设</label>
+              <select id="ai-preset"></select>
+            </div>
+            <div class="form-group">
+              <label>API 接口地址（OpenAI 兼容格式）</label>
+              <input type="text" id="ai-url" placeholder="https://api.deepseek.com/chat/completions" />
+            </div>
+            <div class="form-group">
+              <label>模型名称（支持视觉识图）</label>
+              <input type="text" id="ai-model" placeholder="推荐 deepseek-flash" />
+            </div>
+            <div class="form-group">
+              <label>API Key（若已在 Cloudflare Workers 配置服务端密钥，此处可留空）</label>
+              <input type="password" id="ai-key" placeholder="sk-...（云端托管时可留空）" autocomplete="off" />
+            </div>
+            <div class="form-group">
+              <label>云端访问口令（可选，与 Workers 的 ACCESS_PASSCODE 对应）</label>
+              <input type="password" id="ai-passcode" placeholder="防止陌生人调用你的额度，未设置则留空" autocomplete="off" />
+            </div>
+            <div class="card-footer">
+              <button class="btn btn-primary btn-sm" id="btn-save-ai">保存 AI 配置</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>每日订单历史记录</h2>
+            </div>
+            <p class="muted">保存在本机浏览器中，随时可回看、补打标签或对账。</p>
+            <div id="history-list" class="history-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Dedicated hidden container rendered ONLY when printing -->
+  <div id="print-sheet" aria-hidden="true"></div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

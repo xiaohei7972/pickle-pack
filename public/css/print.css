@@ -1,0 +1,66 @@
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  #app-shell,
+  #toast {
+    display: none !important;
+  }
+
+  #print-sheet {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #print-sheet .sticker-card {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border: none;
+    padding: 2mm 2.5mm !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    color: #000 !important;
+    background: #fff !important;
+    overflow: hidden !important;
+  }
+
+  #print-sheet .sticker-top {
+    font-size: 8.5pt !important;
+    font-weight: 700 !important;
+    color: #000 !important;
+  }
+
+  #print-sheet .sticker-bag-idx {
+    border: 0.35mm solid #000 !important;
+    padding: 0 1.2mm !important;
+    font-size: 8.5pt !important;
+  }
+
+  #print-sheet .sticker-customer {
+    font-weight: 900 !important;
+    color: #000 !important;
+    text-align: center !important;
+    line-height: 1.1 !important;
+  }
+
+  #print-sheet .sticker-dish {
+    font-size: 9.5pt !important;
+    font-weight: 700 !important;
+    border-top: 0.35mm solid #000 !important;
+    padding-top: 1mm !important;
+    color: #000 !important;
+  }
+}

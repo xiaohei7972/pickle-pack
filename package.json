@@ -1,0 +1,10 @@
+{
+  "name": "pickle-pack-helper",
+  "version": "1.0.0",
+  "description": "腌制食品与海带打包分拣、配送核对与热敏标签打印小工具",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
